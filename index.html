@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agenda de Gastos Mensuales</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+
+    <header>
+        <h1>💰 Agenda de Gastos Mensuales</h1>
+        <p id="mes-actual"></p>
+    </header>
+
+    <main>
+
+        <!-- SECCION PERSONAS -->
+        <section class="panel">
+            <h2>Personas e ingresos</h2>
+            <div class="form-fila">
+                <input type="text" id="input-nombre" placeholder="Nombre">
+                <input type="number" id="input-sueldo" placeholder="Sueldo mensual">
+                <button id="btn-agregar-persona" class="btn-principal">Agregar persona</button>
+            </div>
+            <div id="lista-personas" class="lista-tarjetas"></div>
+        </section>
+
+        <!-- SECCION GASTOS -->
+        <section class="panel">
+            <h2>Gastos del mes</h2>
+            <div class="form-fila">
+                <select id="input-categoria">
+                    <option value="Alquiler">Alquiler</option>
+                    <option value="Expensas">Expensas</option>
+                    <option value="Luz">Luz</option>
+                    <option value="Agua">Agua</option>
+                    <option value="ABL">ABL</option>
+                    <option value="Supermercado">Supermercado</option>
+                    <option value="Mascota">Mascota</option>
+                    <option value="Otro">Otro</option>
+                </select>
+                <input type="number" id="input-monto" placeholder="Monto">
+                <select id="input-pagador"></select>
+                <button id="btn-agregar-gasto" class="btn-principal">Agregar gasto</button>
+            </div>
+            <div id="lista-gastos" class="lista-tarjetas"></div>
+        </section>
+
+        <!-- SECCION RESUMEN -->
+        <section class="panel">
+            <h2>Resumen del mes</h2>
+            <div id="resumen-total"></div>
+            <div id="resumen-personas" class="lista-tarjetas"></div>
+        </section>
+
+        <div class="acciones-finales">
+            <button id="btn-borrar-todo" class="btn-peligro">Borrar todo el mes</button>
+        </div>
+
+    </main>
+
+    <script type="module" src="firebase-config.js"></script>
+    <script type="module" src="script.js"></script>
+
+</body>
+</html>
