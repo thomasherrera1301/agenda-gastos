@@ -32,7 +32,7 @@ Al principio guardaba todo con `localStorage`, pero eso solo funciona en el nave
 4. Cargá los gastos del mes indicando quién pagó cada uno.
 5. Mirá el resumen para ver el balance de cada persona.
 
-> Nota: usa una configuración de Firebase de prueba, pensada para uso personal. Para producción real convendría ajustar las reglas de seguridad de Firestore.
+> Nota: para correr este proyecto necesitás tu propia configuración de Firebase (es gratis). El archivo `firebase-config.js` de este repo tiene valores de ejemplo — hay que reemplazarlos por los de tu propio proyecto, creado en [Firebase Console](https://console.firebase.google.com/).
 
 ## Estructura del proyecto
 
