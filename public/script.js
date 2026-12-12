@@ -207,8 +207,8 @@ function renderResultado(c) {
   if (!cargado) { titulo.textContent = "Cargando…"; return; }
 
   if (datos.personas.length < 2) {
-    titulo.textContent = datos.personas.length === 0 ? "Empezá cargando a cada uno con su sueldo" : "Sumá a la otra persona con su sueldo";
-    sub.textContent = "Cada uno aporta según lo que gana: el que gana más, pone más.";
+    titulo.textContent = datos.personas.length === 0 ? "Cargá los sueldos para empezar" : "Falta cargar el segundo sueldo";
+    sub.textContent = "Los gastos se reparten en proporción a lo que gana cada uno.";
     return;
   }
   if (c.totalGastos === 0) {
@@ -222,7 +222,7 @@ function renderResultado(c) {
     titulo.textContent = `${t.de.persona.nombre} le pasa ${plata(t.monto)} a ${t.a.persona.nombre}`;
     sub.textContent = `Sobre ${plata(c.totalGastos)} de gastos, repartidos según los sueldos.`;
   } else {
-    titulo.textContent = "Para quedar a mano:";
+    titulo.textContent = "Transferencias pendientes:";
     sub.textContent = c.transferencias.map((t) => `${t.de.persona.nombre} → ${t.a.persona.nombre}: ${plata(t.monto)}`).join(" · ");
   }
 
@@ -608,6 +608,7 @@ function guardarLocal(k, v) { try { localStorage.setItem(k, v); } catch {} }
 const meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const hoy = new Date();
 $("mes").textContent = `${meses[hoy.getMonth()]} ${hoy.getFullYear()}`;
+$("hero-label").textContent = `Balance de ${meses[hoy.getMonth()]}`;
 // Barra de abajo: "+ Gasto" te lleva al formulario y abre el teclado
 $("btn-nuevo-gasto").addEventListener("click", () => {
   $("form-gasto").scrollIntoView({ block: "start" });
