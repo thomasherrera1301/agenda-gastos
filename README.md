@@ -1,53 +1,81 @@
-# Agenda de Gastos Mensuales
+# Gastos compartidos
 
-Este es un proyecto que armé para resolver algo real: dividir los gastos del mes de forma justa entre dos personas que ganan sueldos distintos. La idea es que quien gana más, ponga proporcionalmente más, y que quede claro quién le debe plata a quién al final del mes.
+Una app para dividir los gastos del mes de forma justa entre personas que ganan sueldos distintos: **cada uno aporta en proporción a lo que gana**, y la app dice quién le tiene que pasar plata a quién para quedar a mano.
 
-## ¿Qué hace?
+## Cómo calcula
 
-- Se pueden agregar personas con su sueldo mensual (funciona con 2 o con las que quieras).
-- Se cargan los gastos del mes por categoría: alquiler, expensas, luz, agua, ABL, supermercado, mascota, u otros. Cada gasto queda asociado a quién lo pagó.
-- La app calcula solo:
-  - Qué porcentaje del ingreso total representa cada persona.
-  - Cuánto le corresponde pagar según ese porcentaje.
-  - Cuánto pagó realmente.
-  - El balance final: si le deben plata o si tiene que poner más para emparejar.
-- Los datos quedan guardados en la nube (Firebase Firestore), así que dos personas pueden usarlo desde sus propios celus o compus y ver lo mismo en tiempo real, sin tener que estar en el mismo dispositivo.
+Si Thomas gana $1.000.000 y Sofi $500.000, el ingreso total es $1.500.000: Thomas aporta el 66,7 % de los gastos y Sofi el 33,3 %.
 
-## Por qué lo hice así
+Si en el mes gastaron $250.000 (alquiler $200.000 que pagó Thomas y expensas $50.000 que pagó Sofi):
 
-Al principio guardaba todo con `localStorage`, pero eso solo funciona en el navegador de una sola compu. Como el objetivo era que dos personas lo usen a la vez, pasé la persistencia a Firestore, que además se actualiza solo apenas alguien carga un gasto nuevo, sin tener que recargar la página.
+| | Le toca | Pagó | Saldo |
+|---|---|---|---|
+| Thomas | $166.667 | $200.000 | le deben $33.333 |
+| Sofi | $83.333 | $50.000 | debe $33.333 |
 
-## Tecnologías usadas
+→ **Sofi le pasa $33.333 a Thomas.** Con sueldos iguales serían $75.000 (la mitad de la diferencia de lo que pagó cada uno).
 
-- HTML5
-- CSS3 (Flexbox, animaciones, diseño responsive)
-- JavaScript (ES Modules, manipulación del DOM)
-- Firebase Firestore (base de datos en tiempo real)
+Con más de dos personas, la app arma la menor cantidad de transferencias posible.
 
-## Cómo usarlo
+## Qué hace
 
-1. Cloná o descargá este repositorio.
-2. Abrí `index.html` con un servidor local (por ejemplo, la extensión Live Server de VS Code — abrir el archivo directo con doble click no funciona porque el proyecto usa módulos de JavaScript).
-3. Agregá a las personas con su sueldo.
-4. Cargá los gastos del mes indicando quién pagó cada uno.
-5. Mirá el resumen para ver el balance de cada persona.
+- **Resultado arriba de todo**: quién le pasa cuánto a quién, con una barra por persona (lo que pagó contra lo que le toca).
+- **Secciones libres**: escribís cualquier sección (Netflix, Nafta, Regalo…). Las que usás quedan guardadas como accesos rápidos; las que no usás se pueden quitar.
+- **Editar y deshacer**: se pueden editar sueldos y gastos, y todo lo que se borra se puede deshacer.
+- **Notas** opcionales en cada gasto.
+- **En qué se va la plata**: total por sección y quién pagó cada parte.
+- **Empezar mes nuevo**: borra los gastos y deja personas, sueldos y secciones.
+- **Compartido en tiempo real** con Firestore: cada uno lo usa desde su celular y ven lo mismo.
+- Montos con formato argentino: se puede escribir `200.000` o `200000`.
 
-> Nota: para correr este proyecto necesitás tu propia configuración de Firebase (es gratis). El archivo `firebase-config.js` de este repo tiene valores de ejemplo — hay que reemplazarlos por los de tu propio proyecto, creado en [Firebase Console](https://console.firebase.google.com/).
+## Decisiones técnicas
 
-## Estructura del proyecto
+- **Transacciones en vez de `setDoc`**: la versión anterior guardaba el documento entero con `setDoc`, así que si los dos cargaban algo al mismo tiempo, el último pisaba al otro. Ahora cada cambio es una transacción que lee la última versión, aplica solo ese cambio y, si choca con otro, reintenta.
+- **Compatible con los datos anteriores**: usa el mismo documento (`agenda/datos`) y entiende los ids numéricos viejos, así que lo que ya estaba cargado sigue apareciendo.
+- **Modo local para probar**: si `firebase-config.js` tiene los valores de ejemplo, la app funciona igual pero guarda en el navegador (el indicador de arriba dice "Solo en este dispositivo").
+- **Sin HTML inyectado**: todo lo que escribe el usuario se muestra como texto (`textContent`), nunca como HTML.
+- Sin `alert`/`confirm`: diálogos y avisos propios.
+
+## Ponerlo online (Firebase Hosting)
+
+1. En `public/firebase-config.js`, pegá la configuración de tu proyecto (Firebase Console → Configuración del proyecto → Tus apps).
+2. En `.firebaserc`, reemplazá `tu-proyecto` por el ID de tu proyecto.
+3. Instalá la CLI e iniciá sesión:
+   ```bash
+   npm install -g firebase-tools
+   firebase login
+   ```
+4. Publicá:
+   ```bash
+   firebase deploy --only hosting
+   ```
+   Te devuelve una URL tipo `https://tu-proyecto.web.app` para abrir desde los dos celulares.
+
+Los archivos se sirven con `Cache-Control: no-cache` para que, después de cada deploy, los dos vean la versión nueva sin tener que borrar caché.
+
+## Probarlo en local
+
+Los módulos de JavaScript no funcionan abriendo el archivo con doble click. Desde la carpeta del proyecto:
+
+```bash
+firebase serve --only hosting
+# o, sin Firebase:
+python3 -m http.server -d public
+```
+
+## Estructura
 
 ```
 agenda-gastos/
-├── index.html
-├── estilo.css
-├── script.js
-└── firebase-config.js
+├── firebase.json        # configuración de Hosting
+├── .firebaserc          # ID del proyecto
+└── public/
+    ├── index.html
+    ├── estilo.css
+    ├── script.js
+    └── firebase-config.js
 ```
 
-## Estado del proyecto
+## Tecnologías
 
-Funcional y en uso real. Ideas para sumar más adelante: historial de meses anteriores, gráficos de gastos por categoría, y un botón para "cerrar el mes" y arrancar de cero.
-
-## Sobre mí
-
-Estoy en proceso de formación autodidacta en desarrollo web (HTML, CSS, JavaScript, Python), buscando mi primera oportunidad como desarrollador junior.
+HTML, CSS (grid, modo oscuro automático), JavaScript con módulos ES y Firebase Firestore.

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#00a86b">
+<title>Gastos compartidos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-in">
+    <div>
+      <h1>Gastos compartidos</h1>
+      <p id="mes" class="sub"></p>
+    </div>
+    <span id="estado" class="estado" data-estado="conectando">Conectando…</span>
+  </div>
+</header>
+
+<!-- RESULTADO: lo primero que ves es quién le debe a quién -->
+<section class="hero" aria-live="polite">
+  <div class="wrap">
+    <p class="hero-label">Para quedar a mano este mes</p>
+    <h2 id="veredicto" class="veredicto">Cargando…</h2>
+    <p id="veredicto-sub" class="veredicto-sub"></p>
+    <div id="barras" class="barras"></div>
+  </div>
+</section>
+
+<main class="wrap grid">
+
+  <section class="panel">
+    <h3>Personas y sueldos</h3>
+    <form id="form-persona" class="form" novalidate>
+      <label>Nombre<input id="p-nombre" autocomplete="off" maxlength="30" placeholder="Ej: Thomas"></label>
+      <label>Sueldo<input id="p-sueldo" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+      <div class="form-acciones full">
+        <button type="submit" class="btn" id="p-submit">Agregar persona</button>
+        <button type="button" class="btn-link" id="p-cancelar" hidden>Cancelar</button>
+      </div>
+    </form>
+    <ul id="lista-personas" class="lista"></ul>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h3>Gastos del mes</h3>
+      <span id="gastos-total" class="sub"></span>
+    </div>
+    <form id="form-gasto" class="form" novalidate>
+      <label class="full">Sección
+        <input id="g-cat" list="cats" autocomplete="off" maxlength="40" placeholder="Escribí cualquiera: Alquiler, Netflix, Nafta…">
+        <datalist id="cats"></datalist>
+      </label>
+      <div id="chips" class="chips full" aria-label="Secciones guardadas"></div>
+      <label>Monto<input id="g-monto" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+      <label>Pagó<select id="g-pagador"></select></label>
+      <label class="full"><span>Nota <span class="opc">(opcional)</span></span><input id="g-nota" maxlength="80" autocomplete="off" placeholder="Ej: factura de noviembre"></label>
+      <div class="form-acciones full">
+        <button type="submit" class="btn" id="g-submit">Agregar gasto</button>
+        <button type="button" class="btn-link" id="g-cancelar" hidden>Cancelar</button>
+      </div>
+    </form>
+    <ul id="lista-gastos" class="lista"></ul>
+  </section>
+
+  <section class="panel ancho">
+    <h3>Cuentas de cada uno</h3>
+    <div id="detalle" class="detalle"></div>
+  </section>
+
+  <section class="panel ancho">
+    <h3>En qué se va la plata</h3>
+    <div id="por-categoria"></div>
+  </section>
+
+</main>
+
+<footer class="wrap pie">
+  <button type="button" class="btn btn-sec" id="btn-mes-nuevo">Empezar mes nuevo</button>
+  <button type="button" class="btn btn-peligro" id="btn-borrar">Borrar todo</button>
+</footer>
+
+<!-- Ventana de confirmación propia (en vez de confirm(), que se ve feo y bloquea) -->
+<dialog id="dialogo">
+  <form method="dialog">
+    <p id="dlg-texto"></p>
+    <div class="dlg-acc">
+      <button value="no" class="btn btn-sec">Cancelar</button>
+      <button value="si" class="btn" id="dlg-ok">Confirmar</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden>
+  <span id="toast-texto"></span>
+  <button type="button" id="toast-accion" class="btn-link" hidden>Deshacer</button>
+</div>
+
+<script type="module" src="script.js"></script>
+</body>
+</html>
