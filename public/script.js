@@ -74,12 +74,26 @@ let datos = normalizar({});
 let cargado = false; // hasta que lleguen los datos mostramos "Cargando…"
 let backend = null; // { mutar(fn) } — Firestore o localStorage
 let mensajeSesion = ""; // si no hay sesión, qué mostramos en lugar de "Cargando…"
+let haceFaltaSesion = false; // con Firebase: true hasta que entres con Google
 
 // ---------- Conexión: Firebase si está configurado, si no, local ----------
 const hayFirebase = firebaseConfig?.apiKey && !String(firebaseConfig.apiKey).startsWith("TU_");
 
+// Si el celu tiene guardada una versión vieja de la página, puede faltar el
+// botón de entrar. Lo creamos acá para que la app no se rompa por eso.
+function botonEntrar() {
+  let b = $("btn-entrar");
+  if (!b) {
+    b = el("button", { type: "button", id: "btn-entrar", class: "btn-entrar" }, "Entrar con Google");
+    b.hidden = true;
+    $("barras").after(b);
+  }
+  return b;
+}
+
 async function conectar() {
   if (hayFirebase) {
+    haceFaltaSesion = true;
     try {
       const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}`;
       const { initializeApp } = await import(`${base}/firebase-app.js`);
@@ -94,7 +108,7 @@ async function conectar() {
       // leer y escribir a las cuentas de Google de ustedes dos. Sin sesión,
       // Firestore no sabe quién pide los datos y los rechaza a todos.
       // La sesión queda guardada en el celu: se entra una sola vez.
-      $("btn-entrar").addEventListener("click", async () => {
+      botonEntrar().addEventListener("click", async () => {
         const proveedor = new au.GoogleAuthProvider();
         proveedor.setCustomParameters({ prompt: "select_account" }); // deja elegir la cuenta
         try {
@@ -132,7 +146,8 @@ async function conectar() {
           pedirSesion("Entrá con tu cuenta de Google para ver los gastos.", "Entrar con Google");
           return;
         }
-        $("btn-entrar").hidden = true;
+        botonEntrar().hidden = true;
+        haceFaltaSesion = false;
         mensajeSesion = "";
         marcarEstado("conectando");
         // Escucha en tiempo real: si tu novia carga algo, te aparece solo.
@@ -155,7 +170,17 @@ async function conectar() {
       });
       return;
     } catch (e) {
-      console.error("No se pudo conectar a Firebase, uso modo local", e);
+      // Antes, si algo fallaba acá, la app pasaba sola a "Solo acá" y guardaba
+      // en el navegador: lo que cargabas no le llegaba a nadie y se perdía al
+      // borrar los datos de Safari. Ahora mostramos el error y no dejamos cargar.
+      console.error("No se pudo conectar a Firebase", e);
+      const detalle = e?.code || e?.message || String(e);
+      pedirSesion(`No se pudo conectar con la base de datos (${detalle}). Recargá la página.`, "Recargar");
+      const viejo = botonEntrar(), nuevo = viejo.cloneNode(true); // sin el clic de entrar
+      viejo.replaceWith(nuevo);
+      nuevo.onclick = () => location.reload();
+      marcarEstado("error");
+      return;
     }
   }
 
@@ -173,8 +198,15 @@ async function conectar() {
   render();
 }
 
+// Sin sesión no se guarda nada: avisamos antes de que cargues de más
+function faltaSesion() {
+  if (!haceFaltaSesion) return false;
+  avisar("Primero entrá con Google, si no no se guarda.");
+  return true;
+}
+
 async function cambiar(fn) {
-  if (!backend) return;
+  if (!backend || faltaSesion()) return;
   try {
     await backend.mutar(fn);
   } catch (e) {
@@ -187,8 +219,9 @@ async function cambiar(fn) {
 function pedirSesion(mensaje, textoBoton) {
   datos = normalizar({});
   cargado = false;
+  haceFaltaSesion = true;
   mensajeSesion = mensaje;
-  const b = $("btn-entrar");
+  const b = botonEntrar();
   b.textContent = textoBoton;
   b.hidden = false;
   marcarEstado("sin-sesion");
@@ -474,6 +507,7 @@ function resetPersona() {
 
 $("form-persona").addEventListener("submit", (e) => {
   e.preventDefault();
+  if (faltaSesion()) return;
   const nombre = $("p-nombre").value.trim();
   const sueldo = parseMonto($("p-sueldo").value);
   if (!nombre) return invalido("p-nombre", "Poné un nombre.");
@@ -554,6 +588,7 @@ function resetGasto() {
 
 $("form-gasto").addEventListener("submit", (e) => {
   e.preventDefault();
+  if (faltaSesion()) return;
   if (datos.personas.length === 0) return invalido("p-nombre", "Primero cargá al menos una persona.");
   const escrita = $("g-cat").value.trim();
   const monto = parseMonto($("g-monto").value);
