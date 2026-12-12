@@ -248,3 +248,8 @@ body.sin-barra .toast { bottom: calc(16px + env(safe-area-inset-bottom)); }
   .dlg-acc .btn { width: auto; min-height: 46px; }
   .toast { bottom: 20px; }
 }
+
+/* Botón para iniciar sesión con Google (solo se ve si falta la sesión) */
+.btn-entrar { margin-top: 16px; min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: #fff; color: #1a1a1a; font: inherit; font-weight: 700; cursor: pointer; }
+.btn-entrar[hidden] { display: none; }
+.estado[data-estado="sin-sesion"]::before { background: #f0a020; }

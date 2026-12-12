@@ -73,6 +73,7 @@ function normalizar(d = {}) {
 let datos = normalizar({});
 let cargado = false; // hasta que lleguen los datos mostramos "Cargando…"
 let backend = null; // { mutar(fn) } — Firestore o localStorage
+let mensajeSesion = ""; // si no hay sesión, qué mostramos en lugar de "Cargando…"
 
 // ---------- Conexión: Firebase si está configurado, si no, local ----------
 const hayFirebase = firebaseConfig?.apiKey && !String(firebaseConfig.apiKey).startsWith("TU_");
@@ -80,22 +81,35 @@ const hayFirebase = firebaseConfig?.apiKey && !String(firebaseConfig.apiKey).sta
 async function conectar() {
   if (hayFirebase) {
     try {
-      const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-app.js`);
-      const fs = await import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-firestore.js`);
-      const db = fs.getFirestore(initializeApp(firebaseConfig));
+      const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}`;
+      const { initializeApp } = await import(`${base}/firebase-app.js`);
+      const fs = await import(`${base}/firebase-firestore.js`);
+      const au = await import(`${base}/firebase-auth.js`);
+      const app = initializeApp(firebaseConfig);
+      const db = fs.getFirestore(app);
+      const auth = au.getAuth(app);
       const ref = fs.doc(db, "agenda", "datos");
 
-      // Escucha en tiempo real: si tu novia carga algo, te aparece solo.
-      fs.onSnapshot(ref, (snap) => {
-        datos = normalizar(snap.exists() ? snap.data() : {});
-        cargado = true;
-        marcarEstado("vivo");
-        render();
-      }, (err) => {
-        console.error(err);
-        cargado = true;
-        marcarEstado("error");
-        render();
+      // Por qué hay que iniciar sesión: las reglas de Firestore solo dejan
+      // leer y escribir a las cuentas de Google de ustedes dos. Sin sesión,
+      // Firestore no sabe quién pide los datos y los rechaza a todos.
+      // La sesión queda guardada en el celu: se entra una sola vez.
+      $("btn-entrar").addEventListener("click", async () => {
+        const proveedor = new au.GoogleAuthProvider();
+        proveedor.setCustomParameters({ prompt: "select_account" }); // deja elegir la cuenta
+        try {
+          if (auth.currentUser) await au.signOut(auth); // "Probar con otra cuenta"
+          await au.signInWithPopup(auth, proveedor);
+        } catch (e) {
+          // Algunos navegadores (por ejemplo, la app instalada en iPhone) no abren
+          // ventanas emergentes: en ese caso vamos a la página de Google y volvemos.
+          if (["auth/popup-blocked", "auth/operation-not-supported-in-this-environment"].includes(e.code)) {
+            await au.signInWithRedirect(auth, proveedor);
+          } else if (!["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(e.code)) {
+            console.error(e);
+            avisar("No se pudo iniciar sesión. Probá de nuevo.");
+          }
+        }
       });
 
       // Por qué una transacción y no setDoc directo: si los dos cargan algo
@@ -109,6 +123,36 @@ async function conectar() {
           t.set(ref, d);
         }),
       };
+
+      // Cada vez que cambia la sesión (entrás, salís), arrancamos o cortamos la escucha.
+      let dejarDeEscuchar = null;
+      au.onAuthStateChanged(auth, (usuario) => {
+        if (dejarDeEscuchar) { dejarDeEscuchar(); dejarDeEscuchar = null; }
+        if (!usuario) {
+          pedirSesion("Entrá con tu cuenta de Google para ver los gastos.", "Entrar con Google");
+          return;
+        }
+        $("btn-entrar").hidden = true;
+        mensajeSesion = "";
+        marcarEstado("conectando");
+        // Escucha en tiempo real: si tu novia carga algo, te aparece solo.
+        dejarDeEscuchar = fs.onSnapshot(ref, (snap) => {
+          datos = normalizar(snap.exists() ? snap.data() : {});
+          cargado = true;
+          marcarEstado("vivo");
+          render();
+        }, (err) => {
+          console.error(err);
+          if (err.code === "permission-denied") {
+            // Entró con una cuenta que no está en las reglas
+            pedirSesion(`La cuenta ${usuario.email} no tiene acceso a esta agenda.`, "Probar con otra cuenta");
+          } else {
+            cargado = true;
+            marcarEstado("error");
+            render();
+          }
+        });
+      });
       return;
     } catch (e) {
       console.error("No se pudo conectar a Firebase, uso modo local", e);
@@ -139,8 +183,20 @@ async function cambiar(fn) {
   }
 }
 
+// Sin sesión (o con una cuenta sin permiso): vaciamos la pantalla y mostramos el botón
+function pedirSesion(mensaje, textoBoton) {
+  datos = normalizar({});
+  cargado = false;
+  mensajeSesion = mensaje;
+  const b = $("btn-entrar");
+  b.textContent = textoBoton;
+  b.hidden = false;
+  marcarEstado("sin-sesion");
+  render();
+}
+
 function marcarEstado(e) {
-  const textos = { vivo: "En vivo", local: "Solo acá", error: "Sin conexión", conectando: "Conectando…" };
+  const textos = { vivo: "En vivo", local: "Solo acá", error: "Sin conexión", conectando: "Conectando…", "sin-sesion": "Sin sesión" };
   const span = $("estado");
   span.dataset.estado = e;
   span.textContent = textos[e];
@@ -204,7 +260,7 @@ function renderResultado(c) {
   const barras = $("barras");
   barras.replaceChildren();
   sub.textContent = "";
-  if (!cargado) { titulo.textContent = "Cargando…"; return; }
+  if (!cargado) { titulo.textContent = mensajeSesion || "Cargando…"; return; }
 
   if (datos.personas.length < 2) {
     titulo.textContent = datos.personas.length === 0 ? "Cargá los sueldos para empezar" : "Falta cargar el segundo sueldo";
