@@ -48,20 +48,19 @@ Con más de dos personas, la app arma la menor cantidad de transferencias posibl
 
 ## Ponerlo online (Firebase Hosting)
 
-1. En `public/firebase-config.js`, pegá la configuración de tu proyecto (Firebase Console → Configuración del proyecto → Tus apps).
-2. En `.firebaserc`, reemplazá `tu-proyecto` por el ID de tu proyecto.
-3. Instalá la CLI e iniciá sesión:
-   ```bash
-   npm install -g firebase-tools
-   firebase login
-   ```
-4. Publicá:
-   ```bash
-   firebase deploy --only hosting
-   ```
-   Te devuelve una URL tipo `https://tu-proyecto.web.app` para abrir desde los dos celulares.
+Se publica solo con GitHub Actions (`.github/workflows/publicar.yml`): cada vez que se sube algo a `main`, GitHub lo publica en Firebase. No hace falta instalar nada.
 
-Los archivos se sirven con `Cache-Control: no-cache` para que, después de cada deploy, los dos vean la versión nueva sin tener que borrar caché.
+Configuración, una sola vez, en el repo de GitHub → **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secreto | Qué va |
+|---|---|
+| `FIREBASE_SERVICE_ACCOUNT` | Todo el JSON de la clave privada (Firebase Console → Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada) |
+| `FIREBASE_PROJECT_ID` | El ID del proyecto |
+| `FIREBASE_WEB_CONFIG` | El objeto `firebaseConfig` de la app web (Configuración del proyecto → General → Tus apps) |
+
+La configuración real se escribe en `firebase-config.js` solo al publicar, así que no queda en el repo público.
+
+También se puede publicar desde la compu con la CLI: `npm install -g firebase-tools`, `firebase login`, completar `.firebaserc` y `public/firebase-config.js`, y `firebase deploy --only hosting`.
 
 ## Probarlo en local
 

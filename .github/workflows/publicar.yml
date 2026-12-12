@@ -1,0 +1,57 @@
+# Publica la app en Firebase Hosting cada vez que se sube algo a main.
+# No hace falta instalar nada en la compu: lo hace GitHub.
+#
+# Necesita tres secretos en GitHub (Settings → Secrets and variables → Actions):
+#   FIREBASE_SERVICE_ACCOUNT  → el JSON de la clave privada de la cuenta de servicio
+#   FIREBASE_PROJECT_ID       → el ID del proyecto (ej: agenda-gastos-1234)
+#   FIREBASE_WEB_CONFIG       → el objeto firebaseConfig { apiKey: "...", ... }
+# Así la configuración real no queda escrita en el repo público.
+
+name: Publicar en Firebase
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # botón "Run workflow" para publicar a mano
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Revisar que estén los secretos
+        id: secretos
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          PID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -n "$SA" ] && [ -n "$PID" ]; then
+            echo "listos=si" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Faltan los secretos FIREBASE_SERVICE_ACCOUNT o FIREBASE_PROJECT_ID. No se publica."
+            echo "listos=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Escribir firebase-config.js con la configuración real
+        if: steps.secretos.outputs.listos == 'si'
+        env:
+          CONFIG: ${{ secrets.FIREBASE_WEB_CONFIG }}
+        run: |
+          if [ -z "$CONFIG" ]; then
+            echo "::warning::Falta FIREBASE_WEB_CONFIG: la app va a funcionar en modo local (sin compartir)."
+            exit 0
+          fi
+          # Si pegaron "const firebaseConfig = {...};" nos quedamos solo con el {...}
+          OBJ=$(printf '%s' "$CONFIG" | sed -n '/{/,/}/p' | sed '1s/^[^{]*//; $s/}[^}]*$/}/')
+          printf 'export const firebaseConfig = %s;\n' "$OBJ" > public/firebase-config.js
+          grep -q apiKey public/firebase-config.js || { echo "::error::FIREBASE_WEB_CONFIG no parece el objeto firebaseConfig"; exit 1; }
+
+      - name: Publicar en Firebase Hosting
+        if: steps.secretos.outputs.listos == 'si'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ secrets.FIREBASE_PROJECT_ID }}
+          channelId: live
