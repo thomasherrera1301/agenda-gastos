@@ -2,9 +2,17 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#00a86b">
 <title>Gastos compartidos</title>
+<!-- Instalable: "Agregar a pantalla de inicio" la abre como una app -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Gastos">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -23,7 +31,7 @@
 </header>
 
 <!-- RESULTADO: lo primero que ves es quién le debe a quién -->
-<section class="hero" aria-live="polite">
+<section class="hero" id="hero" aria-live="polite">
   <div class="wrap">
     <p class="hero-label">Para quedar a mano este mes</p>
     <h2 id="veredicto" class="veredicto">Cargando…</h2>
@@ -34,39 +42,53 @@
 
 <main class="wrap grid">
 
-  <section class="panel">
-    <h3>Personas y sueldos</h3>
-    <form id="form-persona" class="form" novalidate>
-      <label>Nombre<input id="p-nombre" autocomplete="off" maxlength="30" placeholder="Ej: Thomas"></label>
-      <label>Sueldo<input id="p-sueldo" inputmode="numeric" autocomplete="off" placeholder="0"></label>
-      <div class="form-acciones full">
-        <button type="submit" class="btn" id="p-submit">Agregar persona</button>
-        <button type="button" class="btn-link" id="p-cancelar" hidden>Cancelar</button>
-      </div>
-    </form>
-    <ul id="lista-personas" class="lista"></ul>
-  </section>
-
-  <section class="panel">
+  <!-- GASTOS primero: es lo que más se usa desde el celu -->
+  <section class="panel" id="panel-gastos">
     <div class="panel-head">
       <h3>Gastos del mes</h3>
       <span id="gastos-total" class="sub"></span>
     </div>
     <form id="form-gasto" class="form" novalidate>
-      <label class="full">Sección
-        <input id="g-cat" list="cats" autocomplete="off" maxlength="40" placeholder="Escribí cualquiera: Alquiler, Netflix, Nafta…">
+      <label class="full"><span>Sección</span>
+        <input id="g-cat" list="cats" autocomplete="off" autocapitalize="sentences" enterkeyhint="next" maxlength="40" placeholder="Escribí cualquiera: Netflix, Nafta…">
         <datalist id="cats"></datalist>
       </label>
       <div id="chips" class="chips full" aria-label="Secciones guardadas"></div>
-      <label>Monto<input id="g-monto" inputmode="decimal" autocomplete="off" placeholder="0"></label>
-      <label>Pagó<select id="g-pagador"></select></label>
-      <label class="full"><span>Nota <span class="opc">(opcional)</span></span><input id="g-nota" maxlength="80" autocomplete="off" placeholder="Ej: factura de noviembre"></label>
+      <label class="full"><span>Monto</span>
+        <input id="g-monto" class="input-monto" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="$ 0">
+      </label>
+      <div class="full">
+        <span class="etiqueta" id="pagador-label">¿Quién pagó?</span>
+        <div id="g-pagador" class="pagadores" role="radiogroup" aria-labelledby="pagador-label"></div>
+      </div>
+      <details class="full nota" id="nota-det">
+        <summary>Agregar nota</summary>
+        <input id="g-nota" maxlength="80" autocomplete="off" placeholder="Ej: factura de noviembre" aria-label="Nota">
+      </details>
       <div class="form-acciones full">
-        <button type="submit" class="btn" id="g-submit">Agregar gasto</button>
+        <button type="submit" class="btn btn-grande" id="g-submit">Agregar gasto</button>
         <button type="button" class="btn-link" id="g-cancelar" hidden>Cancelar</button>
       </div>
     </form>
     <ul id="lista-gastos" class="lista"></ul>
+  </section>
+
+  <section class="panel" id="panel-personas">
+    <details id="det-personas" open>
+      <summary>
+        <h3>Personas y sueldos</h3>
+        <span id="personas-resumen" class="sub"></span>
+      </summary>
+      <form id="form-persona" class="form" novalidate>
+        <label><span>Nombre</span><input id="p-nombre" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="30" placeholder="Ej: Thomas"></label>
+        <label><span>Sueldo</span><input id="p-sueldo" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="$ 0"></label>
+        <div class="form-acciones full">
+          <button type="submit" class="btn" id="p-submit">Agregar persona</button>
+          <button type="button" class="btn-link" id="p-cancelar" hidden>Cancelar</button>
+        </div>
+      </form>
+      <ul id="lista-personas" class="lista"></ul>
+    </details>
   </section>
 
   <section class="panel ancho">
@@ -79,12 +101,18 @@
     <div id="por-categoria"></div>
   </section>
 
+  <div class="pie ancho">
+    <button type="button" class="btn btn-sec" id="btn-mes-nuevo">Empezar mes nuevo</button>
+    <button type="button" class="btn btn-peligro" id="btn-borrar">Borrar todo</button>
+  </div>
+
 </main>
 
-<footer class="wrap pie">
-  <button type="button" class="btn btn-sec" id="btn-mes-nuevo">Empezar mes nuevo</button>
-  <button type="button" class="btn btn-peligro" id="btn-borrar">Borrar todo</button>
-</footer>
+<!-- Barra fija abajo en el celu: el resultado siempre a la vista y el botón para cargar -->
+<div class="barra-movil" id="barra-movil">
+  <span id="mini-veredicto"></span>
+  <button type="button" class="btn" id="btn-nuevo-gasto">+ Gasto</button>
+</div>
 
 <!-- Ventana de confirmación propia (en vez de confirm(), que se ve feo y bloquea) -->
 <dialog id="dialogo">

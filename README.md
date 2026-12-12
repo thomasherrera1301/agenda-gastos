@@ -17,6 +17,16 @@ Si en el mes gastaron $250.000 (alquiler $200.000 que pagó Thomas y expensas $5
 
 Con más de dos personas, la app arma la menor cantidad de transferencias posible.
 
+## Pensada para el celular
+
+- Lo primero después del resultado es el formulario para cargar un gasto: sección, monto grande y **botones para elegir quién pagó** (más fáciles de tocar que un desplegable).
+- Las secciones guardadas van en una fila que se desliza con el dedo.
+- **Barra fija abajo** con el resultado siempre a la vista y un botón "+ Gasto" que te lleva al formulario. Se esconde cuando estás escribiendo.
+- Tocás un gasto para editarlo; la papelera lo borra (y se puede deshacer).
+- Personas y sueldos se pliega solo una vez cargados (se tocan poco).
+- Confirmaciones como hoja que sube desde abajo, botones de 48px o más, sin zoom molesto en iPhone y respeta el notch.
+- **Se instala como app**: en el celu, menú del navegador → "Agregar a pantalla de inicio". Se abre a pantalla completa, con su ícono.
+
 ## Qué hace
 
 - **Resultado arriba de todo**: quién le pasa cuánto a quién, con una barra por persona (lo que pagó contra lo que le toca).
@@ -73,7 +83,9 @@ agenda-gastos/
     ├── index.html
     ├── estilo.css
     ├── script.js
-    └── firebase-config.js
+    ├── firebase-config.js
+    ├── manifest.webmanifest   # para instalarla en el celu
+    └── icono-*.png
 ```
 
 ## Tecnologías

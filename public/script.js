@@ -20,6 +20,7 @@ const porc = (n) => (n * 100).toLocaleString("es-AR", { maximumFractionDigits: 1
 const mismo = (a, b) => String(a) === String(b); // los datos viejos tienen ids numéricos
 const nuevoId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
 const clave = (s) => s.trim().toLocaleLowerCase("es");
+const esCelu = () => matchMedia("(max-width: 860px)").matches;
 
 // Acepta "200.000", "200000", "1.500,50" o "1500.5"
 function parseMonto(texto) {
@@ -45,7 +46,6 @@ function el(tag, props = {}, ...hijos) {
   return e;
 }
 
-const ICONO_EDITAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>';
 const ICONO_BORRAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 function botonIcono(svg, etiqueta, onclick) {
   const b = el("button", { type: "button", class: "ic", "aria-label": etiqueta, title: etiqueta, onclick });
@@ -140,11 +140,11 @@ async function cambiar(fn) {
 }
 
 function marcarEstado(e) {
-  const textos = { vivo: "Compartido en vivo", local: "Solo en este dispositivo", error: "Sin conexión", conectando: "Conectando…" };
+  const textos = { vivo: "En vivo", local: "Solo acá", error: "Sin conexión", conectando: "Conectando…" };
   const span = $("estado");
   span.dataset.estado = e;
   span.textContent = textos[e];
-  span.title = e === "local" ? "Falta configurar Firebase en firebase-config.js" : "";
+  span.title = { vivo: "Compartido en tiempo real", local: "Se guarda solo en este dispositivo: falta configurar Firebase" }[e] ?? "";
 }
 
 // ---------- Cálculo ----------
@@ -186,9 +186,10 @@ function transferencias(filas) {
 let editandoPersona = null;
 let editandoGasto = null;
 
-function render() {
+let render = function () {
   const c = calcular(datos);
   renderResultado(c);
+  $("mini-veredicto").textContent = $("veredicto").textContent;
   renderPersonas(c);
   renderPagador();
   renderSecciones();
@@ -244,6 +245,7 @@ function renderResultado(c) {
 function renderPersonas(c) {
   const ul = $("lista-personas");
   ul.replaceChildren();
+  $("personas-resumen").textContent = datos.personas.map((p) => p.nombre).join(" y ");
   if (datos.personas.length === 0) {
     ul.append(el("li", { class: "vacio" }, "Todavía no hay nadie. Empezá por vos."));
     return;
@@ -251,28 +253,38 @@ function renderPersonas(c) {
   for (const f of c.filas) {
     const p = f.persona;
     ul.append(el("li", { class: "item" + (mismo(editandoPersona, p.id) ? " editando" : "") },
-      el("span", { class: "dot", style: `background:${f.color}` }),
-      el("div", {}, el("div", { class: "t" }, p.nombre), el("div", { class: "s" }, `${porc(f.proporcion)} del ingreso total`)),
-      el("span", { class: "monto" }, plata(p.sueldo)),
-      el("div", { class: "acc" },
-        botonIcono(ICONO_EDITAR, `Editar a ${p.nombre}`, () => editarPersona(p)),
-        botonIcono(ICONO_BORRAR, `Borrar a ${p.nombre}`, () => borrarPersona(p)))
+      el("button", { type: "button", class: "item-main", "aria-label": `Editar a ${p.nombre}`, onclick: () => editarPersona(p) },
+        el("span", { class: "dot", style: `background:${f.color}` }),
+        el("span", { class: "t" }, p.nombre),
+        el("span", { class: "monto" }, plata(p.sueldo)),
+        el("span", { class: "s" }, `${porc(f.proporcion)} del ingreso total`)),
+      botonIcono(ICONO_BORRAR, `Borrar a ${p.nombre}`, () => borrarPersona(p))
     ));
   }
 }
 
+// "¿Quién pagó?" son botones grandes (radios), más fáciles de tocar que un desplegable
+function pagadorElegido() {
+  return document.querySelector('input[name="pagador"]:checked')?.value ?? "";
+}
+function elegirPagador(id) {
+  for (const r of document.querySelectorAll('input[name="pagador"]')) r.checked = mismo(r.value, id);
+}
 function renderPagador() {
-  const sel = $("g-pagador");
-  const previo = sel.value || leerLocal("ultimo-pagador");
-  sel.replaceChildren();
+  const box = $("g-pagador");
+  const previo = pagadorElegido() || leerLocal("ultimo-pagador");
+  box.replaceChildren();
   if (datos.personas.length === 0) {
-    sel.append(el("option", { value: "" }, "Primero cargá personas"));
-    sel.disabled = true;
+    box.append(el("p", { class: "vacio" }, "Primero cargá a las personas abajo."));
     return;
   }
-  sel.disabled = false;
-  for (const p of datos.personas) sel.append(el("option", { value: String(p.id) }, p.nombre));
-  if (previo && datos.personas.some((p) => mismo(p.id, previo))) sel.value = previo;
+  datos.personas.forEach((p, i) => {
+    box.append(el("label", { class: "pagador", style: `--c:${COLORES[i % COLORES.length]}` },
+      el("input", { type: "radio", name: "pagador", value: String(p.id) }),
+      el("span", {}, p.nombre)));
+  });
+  const elegido = datos.personas.find((p) => mismo(p.id, previo)) ?? datos.personas[0];
+  elegirPagador(elegido.id);
 }
 
 // Secciones: las podés escribir libremente. Las que usás quedan guardadas como chips.
@@ -288,16 +300,19 @@ function renderSecciones() {
   for (const cat of datos.categorias) {
     const activa = valor && clave(cat) === clave(valor);
     const chip = el("span", { class: "chip" + (activa ? " activa" : "") },
-      el("button", { type: "button", onclick: () => { input.value = cat; renderSecciones(); $("g-monto").focus(); } }, cat));
+      el("button", { type: "button", onclick: () => { input.value = cat; renderSecciones(); $("g-monto").focus({ preventScroll: true }); } }, cat));
     if (!usadas.has(clave(cat))) {
       chip.append(el("button", { type: "button", class: "x", "aria-label": `Quitar la sección ${cat}`, title: "Quitar sección", onclick: () => quitarSeccion(cat) }, "×"));
     }
     chips.append(chip);
   }
+  // Si escribiste una sección nueva, el botón para guardarla va primero (en el celu la fila se desliza)
   if (valor && !datos.categorias.some((c) => clave(c) === clave(valor))) {
-    chips.append(el("span", { class: "chip nueva" },
+    chips.prepend(el("span", { class: "chip nueva" },
       el("button", { type: "button", onclick: () => guardarSeccion(valor) }, `+ Guardar “${valor}”`)));
+    chips.scrollLeft = 0;
   }
+  chips.querySelector(".activa")?.scrollIntoView({ block: "nearest", inline: "center" });
 }
 
 function renderGastos(c) {
@@ -314,16 +329,15 @@ function renderGastos(c) {
   const orden = c.gastos.map((g, i) => ({ g, i })).sort((a, b) => (b.g.fecha - a.g.fecha) || (b.i - a.i)).map((x) => x.g);
   for (const g of orden) {
     ul.append(el("li", { class: "item" + (mismo(editandoGasto, g.id) ? " editando" : "") },
-      el("span", { class: "dot", style: `background:${color(g.pagadorId)}` }),
-      el("div", {},
-        el("div", { class: "t" }, g.categoria),
-        el("div", { class: "s" }, `Pagó ${nombre(g.pagadorId)}` + (g.nota ? ` · ${g.nota}` : ""))),
-      el("span", { class: "monto" }, plata(g.monto)),
-      el("div", { class: "acc" },
-        botonIcono(ICONO_EDITAR, `Editar ${g.categoria}`, () => editarGasto(g)),
-        botonIcono(ICONO_BORRAR, `Borrar ${g.categoria}`, () => borrarGasto(g)))
+      el("button", { type: "button", class: "item-main", "aria-label": `Editar ${g.categoria}, ${plata(g.monto)}`, onclick: () => editarGasto(g) },
+        el("span", { class: "dot", style: `background:${color(g.pagadorId)}` }),
+        el("span", { class: "t" }, g.categoria),
+        el("span", { class: "monto" }, plata(g.monto)),
+        el("span", { class: "s" }, `Pagó ${nombre(g.pagadorId)}` + (g.nota ? ` · ${g.nota}` : ""))),
+      botonIcono(ICONO_BORRAR, `Borrar ${g.categoria}`, () => borrarGasto(g))
     ));
   }
+  ul.append(el("li", { class: "pista" }, "Tocá un gasto para editarlo."));
 }
 
 function renderDetalle(c) {
@@ -382,12 +396,14 @@ function renderCategorias(c) {
 // ---------- Acciones: personas ----------
 function editarPersona(p) {
   editandoPersona = p.id;
+  $("det-personas").open = true;
   $("p-nombre").value = p.nombre;
   $("p-sueldo").value = Math.round(p.sueldo).toLocaleString("es-AR");
   $("p-submit").textContent = "Guardar cambios";
   $("p-cancelar").hidden = false;
   $("form-persona").classList.add("editando");
-  $("p-nombre").focus();
+  $("form-persona").scrollIntoView({ block: "center" });
+  $("p-nombre").focus({ preventScroll: true });
   render();
 }
 
@@ -417,7 +433,7 @@ $("form-persona").addEventListener("submit", (e) => {
     }
   });
   resetPersona();
-  if (id == null) $("p-nombre").focus();
+  if (id == null && !esCelu()) $("p-nombre").focus();
 });
 $("p-cancelar").addEventListener("click", resetPersona);
 
@@ -458,20 +474,22 @@ function editarGasto(g) {
   $("g-cat").value = g.categoria;
   $("g-monto").value = g.monto.toLocaleString("es-AR");
   $("g-nota").value = g.nota;
+  if (g.nota) $("nota-det").open = true;
   render();
-  $("g-pagador").value = String(g.pagadorId);
+  elegirPagador(g.pagadorId);
   $("g-submit").textContent = "Guardar cambios";
   $("g-cancelar").hidden = false;
   $("form-gasto").classList.add("editando");
-  $("form-gasto").scrollIntoView({ block: "nearest", behavior: "smooth" });
-  $("g-monto").focus();
+  $("form-gasto").scrollIntoView({ block: "start" });
+  $("g-monto").focus({ preventScroll: true });
 }
 
 function resetGasto() {
   editandoGasto = null;
-  const pagador = $("g-pagador").value;
+  const pagador = pagadorElegido();
   $("form-gasto").reset();
-  $("g-pagador").value = pagador;
+  $("nota-det").open = false;
+  elegirPagador(pagador);
   $("form-gasto").classList.remove("editando");
   $("g-submit").textContent = "Agregar gasto";
   $("g-cancelar").hidden = true;
@@ -483,7 +501,7 @@ $("form-gasto").addEventListener("submit", (e) => {
   if (datos.personas.length === 0) return invalido("p-nombre", "Primero cargá al menos una persona.");
   const escrita = $("g-cat").value.trim();
   const monto = parseMonto($("g-monto").value);
-  const pagadorTexto = $("g-pagador").value;
+  const pagadorTexto = pagadorElegido();
   const nota = $("g-nota").value.trim();
   if (!escrita) return invalido("g-cat", "Escribí o elegí una sección.");
   if (!(monto > 0)) return invalido("g-monto", "Poné un monto mayor a 0.");
@@ -508,7 +526,9 @@ $("form-gasto").addEventListener("submit", (e) => {
   });
   resetGasto();
   avisar(id != null ? "Gasto actualizado" : `Sumaste ${categoria}: ${plata(monto)}`);
-  if (id == null) $("g-cat").focus();
+  // En el celu cerramos el teclado para que se vea el resultado; en la compu seguís cargando
+  if (esCelu()) document.activeElement?.blur();
+  else if (id == null) $("g-cat").focus();
 });
 $("g-cancelar").addEventListener("click", resetGasto);
 
@@ -588,5 +608,35 @@ function guardarLocal(k, v) { try { localStorage.setItem(k, v); } catch {} }
 const meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const hoy = new Date();
 $("mes").textContent = `${meses[hoy.getMonth()]} ${hoy.getFullYear()}`;
+// Barra de abajo: "+ Gasto" te lleva al formulario y abre el teclado
+$("btn-nuevo-gasto").addEventListener("click", () => {
+  $("form-gasto").scrollIntoView({ block: "start" });
+  $("g-cat").focus({ preventScroll: true });
+});
+
+// La barra se esconde cuando ya estás viendo el formulario o tenés el teclado abierto
+const barra = $("barra-movil");
+let formVisible = false, escribiendo = false;
+const actualizarBarra = () => {
+  const oculta = formVisible || escribiendo;
+  barra.classList.toggle("oculta", oculta);
+  document.body.classList.toggle("sin-barra", oculta); // el aviso baja cuando no hay barra
+};
+const obsForm = new IntersectionObserver(([e]) => { formVisible = e.isIntersecting; actualizarBarra(); }, { threshold: 0.35 });
+obsForm.observe($("form-gasto"));
+document.addEventListener("focusin", (e) => { if (e.target.matches("input")) { escribiendo = true; actualizarBarra(); } });
+document.addEventListener("focusout", () => { escribiendo = false; setTimeout(actualizarBarra, 50); });
+
+// Con las personas ya cargadas, en el celu esa sección arranca plegada (se carga una vez y listo)
+let plegadoInicial = false;
+const renderOriginal = render;
+render = function () {
+  renderOriginal();
+  if (!plegadoInicial && cargado) {
+    plegadoInicial = true;
+    if (esCelu() && datos.personas.length >= 2) $("det-personas").open = false;
+  }
+};
+
 render();
 conectar();
